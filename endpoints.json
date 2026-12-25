@@ -1,0 +1,3 @@
+[
+  {"method": "GET", "path": "/api/contact", "label": "Inbox", "description": "Needs the owner.", "expect_status": 401, "expect_body": "\"authenticated\":false"}
+]
