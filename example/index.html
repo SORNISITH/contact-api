@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>contact-api example</title>
+<style>
+body{margin:0;padding:1rem;font:16px/1.5 var(--nz-font,system-ui,sans-serif);background:var(--nz-bg,#f2f2f2);color:var(--nz-text,#222)}
+main{max-width:56rem;margin:auto;display:grid;gap:1rem}
+.bar{display:flex;justify-content:flex-end}
+.card{background:var(--nz-panel,#fff);border:var(--nz-border,1px solid #ccc);border-radius:var(--nz-round,0);padding:1rem;box-shadow:var(--nz-shadow,none)}
+button,input,select,textarea{font:inherit;padding:.4rem .6rem;border:1px solid var(--nz-line,#ccc);background:var(--nz-panel,#fff);color:var(--nz-text,#222);border-radius:var(--nz-round,0)}
+button{background:var(--nz-primary,#1f5fa8);color:var(--nz-on-primary,#fff);border-color:var(--nz-primary,#1f5fa8);cursor:pointer}
+textarea{width:100%;box-sizing:border-box}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;padding:.35rem .5rem;border-bottom:1px solid var(--nz-line,#ccc);vertical-align:top}
+.muted{color:var(--nz-muted,#636363)}
+.done{color:var(--nz-good,#1a7f37)}
+.error{color:var(--nz-bad,#c0392b)}
+</style>
+</head>
+<body>
+<main>
+<div class="bar">
+  <label>Theme <select onchange="location='/?theme='+this.value"><option value="">Default</option>{{range .Themes}}<option value="{{.Name}}" {{if eq .Name $.Theme.Name}}selected{{end}}>{{.Name}}</option>{{end}}</select></label>
+</div>
+<h1>contact-api</h1>
+<p class="muted">Visitors send messages without a login; the owner reads them in the inbox. The fake owner email keeps the last notified message.</p>
+<form class="card" onsubmit="event.preventDefault();send()">
+  <h2>Contact form</h2>
+  <p><input name="name" placeholder="Name" required value="Dara"> <input name="email" placeholder="Email" value="dara@example.com"> <input name="phone" placeholder="Phone"></p>
+  <p><input name="subject" placeholder="Subject" required value="Hello"></p>
+  <p><textarea name="text" rows="3" required>I would like to ask about my order.</textarea></p>
+  <input name="website" tabindex="-1" autocomplete="off" style="position:absolute;left:-99rem" aria-hidden="true">
+  <button>Send message</button> <span id="msg" class="muted"></span>
+</form>
+<div class="card">
+  <h2>Inbox</h2>
+  <p class="muted" id="notified"></p>
+  <table>
+    <thead><tr><th>From</th><th>Subject</th><th>Text</th><th>Status</th><th></th></tr></thead>
+    <tbody id="rows"></tbody>
+  </table>
+</div>
+</main>
+<script>
+const rows = document.getElementById('rows'), msg = document.getElementById('msg'), notified = document.getElementById('notified')
+function esc(s) { return String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]) }
+async function load() {
+  const res = await fetch('/api/contact')
+  const items = await res.json()
+  rows.innerHTML = items.map(m => `<tr>
+    <td>${esc(m.name)}<br><span class="muted">${esc(m.email || m.phone)}</span></td>
+    <td>${esc(m.subject)}</td><td>${esc(m.text)}</td>
+    <td class="${m.done ? 'done' : ''}">${m.done ? 'answered' : 'open'}</td>
+    <td><button onclick="mark('${m.id}', ${!m.done})">${m.done ? 'Open' : 'Done'}</button> <button onclick="del('${m.id}')">Delete</button></td>
+  </tr>`).join('')
+  const n = await (await fetch('/demo/notified')).json()
+  notified.textContent = 'Owner notified ' + n.count + ' time(s)' + (n.count ? ': ' + n.last.subject : '')
+}
+async function send() {
+  const f = document.querySelector('form')
+  const body = Object.fromEntries(new FormData(f))
+  const res = await fetch('/api/contact', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)})
+  const out = await res.json()
+  msg.textContent = res.ok ? 'Message sent.' : (out.error || 'Error')
+  msg.className = res.ok ? 'muted' : 'error'
+  if (res.ok) load()
+}
+async function mark(id, done) {
+  await fetch('/api/contact/' + id, {method:'PUT', headers:{'Content-Type':'application/json'}, body:JSON.stringify({done})})
+  load()
+}
+async function del(id) {
+  await fetch('/api/contact/' + id, {method:'DELETE'})
+  load()
+}
+load()
+</script>
+</body>
+</html>
